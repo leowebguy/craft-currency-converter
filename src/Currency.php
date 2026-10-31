@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Currency Converter plugin for Craft CMS
  *
@@ -22,8 +23,15 @@ use Twig\Error\SyntaxError;
 use yii\base\Event;
 use yii\base\Exception;
 
+/**
+ * @property-read CurrencyService $currencyService
+ * @method static Currency|null getInstance()
+ * @method CurrencyModel getSettings()
+ */
 class Currency extends Plugin
 {
+    public static ?Currency $plugin = null;
+
     public bool $hasCpSection = false;
 
     public bool $hasCpSettings = true;
@@ -31,19 +39,20 @@ class Currency extends Plugin
     public function init(): void
     {
         parent::init();
+        self::$plugin = $this;
 
         if (!$this->isInstalled) {
             return;
         }
 
         $this->setComponents([
-            'currencyService' => CurrencyService::class
+            'currencyService' => CurrencyService::class,
         ]);
 
         Event::on(
             CraftVariable::class,
             CraftVariable::EVENT_INIT,
-            function(Event $event) {
+            static function (Event $event): void {
                 /** @var CraftVariable $variable */
                 $variable = $event->sender;
                 $variable->set('currency', CurrencyVariable::class);
@@ -56,12 +65,9 @@ class Currency extends Plugin
         );
     }
 
-    /**
-     * @return Model|null
-     */
     protected function createSettingsModel(): ?Model
     {
-        return new CurrencyModel;
+        return new CurrencyModel();
     }
 
     /**

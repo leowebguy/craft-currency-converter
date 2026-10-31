@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Currency Converter plugin for Craft CMS
  *
@@ -14,32 +15,45 @@ use craft\base\Component;
 use craft\helpers\App;
 use craft\helpers\FileHelper;
 use craft\helpers\Json;
-use GuzzleHttp\Exception\GuzzleException;
-use yii\base\Exception;
+use leowebguy\currencyconverter\Currency;
+use leowebguy\currencyconverter\models\CurrencyModel;
+use Throwable;
 
 class CurrencyService extends Component
 {
     /**
      * @param string $from
      * @param string $to
-     * @param int $amount
-     * @return mixed
-     * @throws Exception
-     * @throws GuzzleException
+     * @param float|int|string $amount
+     * @return float|int|string
      */
-    public function getConversion(string $from = 'EUR', string $to = 'USD', int $amount = 1): mixed
+    public function getConversion(string $from = 'EUR', string $to = 'USD', float|int|string $amount = 1): float|int|string
     {
-        $path = Craft::$app->path->getStoragePath() . '/currency/';
+        $numAmount = is_numeric($amount) ? (float)$amount : 1.0;
+
+        $path = Craft::$app->getPath()->getStoragePath() . '/currency/';
         $cache = $path . $from . '_' . $to;
 
         if (!is_dir($path)) {
             FileHelper::createDirectory($path);
         }
 
-        $settings = Craft::$app->plugins->getPlugin('currency-converter')->getSettings();
+        /** @var CurrencyModel|null $settings */
+        $settings = Currency::getInstance()?->getSettings();
+        $cacheTime = $settings ? (int)$settings->cacheTime : 6;
 
-        if (@file_exists($cache) && @filemtime($cache) > time() - (60 * 60 * ((int)$settings['cacheTime']))) {
-            return $amount * @file_get_contents($cache);
+        if (@file_exists($cache) && @filemtime($cache) > (time() - (60 * 60 * $cacheTime))) {
+            $cachedRate = @file_get_contents($cache);
+            if ($cachedRate !== false && is_numeric($cachedRate)) {
+                return $numAmount * (float)$cachedRate;
+            }
+        }
+
+        $accessKey = $settings ? App::parseEnv($settings->accessKey) : null;
+        if (empty($accessKey)) {
+            Craft::error('RapidAPI Key is not configured', __METHOD__);
+
+            return 'RapidAPI Error #1';
         }
 
         try {
@@ -52,24 +66,34 @@ class CurrencyService extends Component
                     'amount' => '1',
                 ],
                 'headers' => [
-                    'X-RapidAPI-Key' => App::parseEnv($settings['accessKey']),
-                    'X-RapidAPI-Host' => 'currency-converter5.p.rapidapi.com'
+                    'X-RapidAPI-Key' => $accessKey,
+                    'X-RapidAPI-Host' => 'currency-converter5.p.rapidapi.com',
                 ],
             ]);
-        } catch (\Exception $e) {
+        } catch (Throwable $e) {
             Craft::error('RapidAPI Error | ' . $e->getMessage(), __METHOD__);
             Craft::$app->getErrorHandler()->logException($e);
 
             return 'RapidAPI Error #1';
         }
 
-        $r = Json::decodeIfJson(trim($response->getBody()->getContents()), true);
+        $body = (string)$response->getBody();
+        $r = Json::decodeIfJson($body);
 
-        if ($r->status == 'success') {
-            $rate = $r->rates->$to->rate;
-            @file_put_contents($cache, $rate);
+        if (is_array($r) && ($r['status'] ?? null) === 'success') {
+            $rate = $r['rates'][$to]['rate'] ?? $r['rates'][strtoupper($to)]['rate'] ?? null;
+            if ($rate !== null && is_numeric($rate)) {
+                @file_put_contents($cache, (string)$rate);
 
-            return $amount * $rate;
+                return $numAmount * (float)$rate;
+            }
+        } elseif (is_object($r) && isset($r->status) && $r->status === 'success') {
+            $rate = $r->rates->$to->rate ?? null;
+            if ($rate !== null && is_numeric($rate)) {
+                @file_put_contents($cache, (string)$rate);
+
+                return $numAmount * (float)$rate;
+            }
         }
 
         return 'RapidAPI Error #2';

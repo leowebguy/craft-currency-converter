@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Currency Converter plugin for Craft CMS
  *
@@ -16,11 +17,16 @@ class CurrencyVariable
     /**
      * @param string $from
      * @param string $to
-     * @param float|int $amount
-     * @return mixed
+     * @param float|int|string $amount
+     * @return float|int|string
      */
-    public function conversion(string $from = 'EUR', string $to = 'USD', float|int $amount = 1): mixed
+    public function conversion(string $from = 'EUR', string $to = 'USD', float|int|string $amount = 1): float|int|string
     {
-        return Currency::getInstance()->currencyService->getConversion($from, $to, $amount);
+        $plugin = Currency::getInstance();
+        if ($plugin === null) {
+            return 'Plugin not initialized';
+        }
+
+        return $plugin->currencyService->getConversion($from, $to, $amount);
     }
 }

@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.1.0 - 2026.10.31
+### Added
+- Compatibility with PHP ^8.2 || ^8.3 || ^8.4 || ^8.5 and Craft CMS ^5.0.0.
+- PHPStan level 8 static analysis integration and `phpstan.neon` configuration.
+- Strict typing, explicit method signatures, and docblock annotations across all classes.
+- Model validation rules via `defineRules()` in `CurrencyModel`.
+- PSR-12 code style enforcement via Laravel Pint.
+- Safe PSR-7 response body stream casting.
+
+### Changed
+- Modernized `composer.json` schema (`authors` array, `extra` metadata, dev scripts, and platform constraints).
+- Refactored `CurrencyService` to use strongly-typed settings, explicit casting, and fallback handling for both array and object response payloads.
+- Updated settings template with plugin translation category and cleaned up form field layout.
+
+### Fixed
+- Fixed potential binary multiplication errors on cached file contents.
+- Fixed stream pointer exhaustion by safely casting PSR-7 stream body before decoding.
+- Fixed null pointer issues on `Currency::getInstance()` calls.
+
+## 2.0.2 - 2024.03.26
+### Craft 5, PHP 8.2
+
 ## 2.0.0 - 2024.03.26
 ### Craft 5, PHP 8.2
 
